@@ -1,0 +1,1937 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulador de Circuitos 3D - Realista Mejorado</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            overflow: hidden;
+        }
+
+        .container {
+            display: flex;
+            height: 100vh;
+        }
+
+        .sidebar {
+            width: 350px;
+            background: rgba(255, 255, 255, 0.95);
+            overflow-y: auto;
+            box-shadow: 2px 0 20px rgba(0,0,0,0.1);
+        }
+
+        .sidebar-section {
+            padding: 20px;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .sidebar-section h2 {
+            color: #667eea;
+            font-size: 18px;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .component-palette {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .component-item {
+            background: white;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            padding: 15px;
+            text-align: center;
+            cursor: grab;
+            transition: all 0.3s;
+            position: relative;
+        }
+
+        .component-item:hover {
+            border-color: #667eea;
+            transform: translateY(-3px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+        }
+
+        .component-item:active {
+            cursor: grabbing;
+        }
+
+        .component-item.disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            pointer-events: none;
+        }
+
+        .component-item.placed {
+            background: #e8f5e9;
+            border-color: #27ae60;
+        }
+
+        .component-item.damaged {
+            background: #ffebee;
+            border-color: #e74c3c;
+        }
+
+        .component-icon {
+            font-size: 32px;
+            margin-bottom: 8px;
+        }
+
+        .component-name {
+            font-size: 12px;
+            font-weight: 600;
+            color: #333;
+        }
+
+        .checkmark {
+            position: absolute;
+            top: 5px;
+            right: 5px;
+            font-size: 16px;
+            color: #27ae60;
+        }
+
+        .damage-indicator {
+            position: absolute;
+            top: 5px;
+            right: 5px;
+            font-size: 16px;
+            color: #e74c3c;
+        }
+
+        .canvas-container {
+            flex: 1;
+            position: relative;
+        }
+
+        #canvas3d {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        .workspace-overlay {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            max-width: 300px;
+        }
+
+        .workspace-overlay h3 {
+            color: #667eea;
+            font-size: 16px;
+            margin-bottom: 12px;
+        }
+
+        .result-mini {
+            background: #f5f5f5;
+            padding: 10px;
+            border-radius: 6px;
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+            font-size: 14px;
+        }
+
+        .result-mini.warning {
+            background: #fff3cd;
+            border: 2px solid #ffc107;
+        }
+
+        .result-mini.danger {
+            background: #ffebee;
+            border: 2px solid #e74c3c;
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        .result-label {
+            color: #666;
+            font-weight: 600;
+        }
+
+        .result-value {
+            color: #667eea;
+            font-weight: bold;
+        }
+
+        .result-value.warning {
+            color: #f39c12;
+        }
+
+        .result-value.danger {
+            color: #e74c3c;
+        }
+
+        .controls-help {
+            background: rgba(102, 126, 234, 0.1);
+            padding: 12px;
+            border-radius: 8px;
+            margin-top: 12px;
+            font-size: 12px;
+            color: #333;
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .btn {
+            flex: 1;
+            padding: 10px;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 13px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-primary:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .btn-secondary {
+            background: white;
+            color: #667eea;
+            border: 2px solid #667eea;
+        }
+
+        .btn-secondary:hover {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-danger {
+            background: #e74c3c;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #c0392b;
+        }
+
+        .placed-components {
+            margin-top: 15px;
+        }
+
+        .placed-item {
+            background: #f5f5f5;
+            padding: 10px;
+            border-radius: 6px;
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 13px;
+        }
+
+        .placed-item.damaged {
+            background: #ffebee;
+            border: 2px solid #e74c3c;
+        }
+
+        .placed-item-info {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .health-bar {
+            width: 50px;
+            height: 6px;
+            background: #e0e0e0;
+            border-radius: 3px;
+            overflow: hidden;
+            margin-left: 8px;
+        }
+
+        .health-fill {
+            height: 100%;
+            background: #27ae60;
+            transition: width 0.3s, background 0.3s;
+        }
+
+        .health-fill.warning {
+            background: #f39c12;
+        }
+
+        .health-fill.danger {
+            background: #e74c3c;
+        }
+
+        .remove-btn {
+            background: #e74c3c;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            padding: 4px 8px;
+            cursor: pointer;
+            font-size: 11px;
+        }
+
+        .remove-btn:hover {
+            background: #c0392b;
+        }
+
+        .status-message {
+            background: #3498db;
+            color: white;
+            padding: 12px;
+            border-radius: 8px;
+            margin-top: 12px;
+            font-size: 13px;
+            text-align: center;
+        }
+
+        .status-message.success {
+            background: #27ae60;
+        }
+
+        .status-message.warning {
+            background: #f39c12;
+        }
+
+        .status-message.error {
+            background: #e74c3c;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            z-index: 1000;
+            overflow-y: auto;
+        }
+
+        .modal-content {
+            background: white;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 40px;
+            border-radius: 15px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+        }
+
+        .modal-content h2 {
+            color: #667eea;
+            margin-bottom: 20px;
+        }
+
+        .modal-content h3 {
+            color: #764ba2;
+            margin-top: 25px;
+            margin-bottom: 15px;
+        }
+
+        .modal-content p {
+            line-height: 1.8;
+            color: #333;
+            margin-bottom: 15px;
+        }
+
+        .close-modal {
+            float: right;
+            font-size: 28px;
+            font-weight: bold;
+            color: #999;
+            cursor: pointer;
+            line-height: 20px;
+        }
+
+        .close-modal:hover {
+            color: #667eea;
+        }
+
+        .progress-indicator {
+            background: #f5f5f5;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+        }
+
+        .progress-text {
+            font-size: 13px;
+            color: #666;
+            margin-bottom: 8px;
+        }
+
+        .progress-bar {
+            background: #e0e0e0;
+            height: 8px;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            height: 100%;
+            transition: width 0.3s;
+        }
+
+        .mode-selector {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 0;
+        }
+
+        .mode-btn {
+            flex: 1;
+            padding: 10px;
+            border: 2px solid #667eea;
+            background: white;
+            color: #667eea;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s;
+            font-size: 12px;
+        }
+
+        .mode-btn.active {
+            background: #667eea;
+            color: white;
+        }
+
+        .mode-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+        }
+
+        .input-group {
+            margin-bottom: 20px;
+        }
+
+        .input-group label {
+            display: block;
+            color: #333;
+            font-weight: 600;
+            margin-bottom: 8px;
+            font-size: 14px;
+        }
+
+        .input-group input[type="number"] {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: all 0.3s;
+        }
+
+        .input-group input[type="number"]:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .slider-container {
+            margin-top: 8px;
+        }
+
+        .input-group input[type="range"] {
+            width: 100%;
+            height: 6px;
+            border-radius: 3px;
+            background: #e0e0e0;
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        .input-group input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #667eea;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .input-group input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+            background: #764ba2;
+        }
+
+        .input-group input[type="range"]::-moz-range-thumb {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #667eea;
+            cursor: pointer;
+            border: none;
+        }
+
+        .formula {
+            background: rgba(102, 126, 234, 0.1);
+            padding: 12px;
+            border-radius: 8px;
+            margin-top: 15px;
+            font-size: 13px;
+            text-align: center;
+            color: #667eea;
+            font-weight: 600;
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(255, 255, 255, 0.9);
+            padding: 10px 15px;
+            border-radius: 8px;
+            font-size: 12px;
+            color: #666;
+        }
+
+        .formula-box {
+            background: #f5f5f5;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 15px 0;
+            text-align: center;
+            font-size: 18px;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .circuit-type-selector {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .circuit-type-btn {
+            padding: 12px;
+            border: 2px solid #667eea;
+            background: white;
+            color: #667eea;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s;
+            font-size: 13px;
+            text-align: center;
+        }
+
+        .circuit-type-btn.active {
+            background: #667eea;
+            color: white;
+        }
+
+        .circuit-type-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+        }
+
+        .warning-banner {
+            background: #fff3cd;
+            border: 2px solid #ffc107;
+            padding: 12px;
+            border-radius: 8px;
+            margin-top: 12px;
+            font-size: 12px;
+            color: #856404;
+            font-weight: 600;
+            text-align: center;
+        }
+
+        .danger-banner {
+            background: #ffebee;
+            border: 2px solid #e74c3c;
+            padding: 12px;
+            border-radius: 8px;
+            margin-top: 12px;
+            font-size: 12px;
+            color: #c0392b;
+            font-weight: 600;
+            text-align: center;
+            animation: pulse 1s infinite;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="sidebar">
+            <div class="sidebar-section">
+                <h2>🔧 Componentes Disponibles</h2>
+                <p style="font-size: 12px; color: #666; margin-bottom: 15px;">Arrastra los componentes al área de trabajo</p>
+                
+                <div class="progress-indicator">
+                    <div class="progress-text">Componentes en circuito: <strong id="progressText">0</strong></div>
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <h3 style="font-size: 14px; color: #666; margin-bottom: 10px;">Tipo de Circuito</h3>
+                <div class="circuit-type-selector">
+                    <button class="circuit-type-btn active" onclick="setCircuitType('series')">⛓️ Serie</button>
+                    <button class="circuit-type-btn" onclick="setCircuitType('parallel')">🔀 Paralelo</button>
+                </div>
+
+                <h3 style="font-size: 14px; color: #666; margin-bottom: 10px;">Fuente de Energía</h3>
+                <div class="component-palette">
+                    <div class="component-item" draggable="true" data-type="battery" id="comp-battery">
+                        <div class="component-icon">🔋</div>
+                        <div class="component-name">Batería 12V</div>
+                    </div>
+                    <div class="component-item" draggable="true" data-type="ac_generator" id="comp-ac_generator">
+                        <div class="component-icon">⚡</div>
+                        <div class="component-name">Generador AC</div>
+                    </div>
+                    <div class="component-item" draggable="true" data-type="dc_source" id="comp-dc_source">
+                        <div class="component-icon">🔌</div>
+                        <div class="component-name">Fuente DC</div>
+                    </div>
+                </div>
+
+                <h3 style="font-size: 14px; color: #666; margin: 15px 0 10px 0;">Resistencias (Múltiples)</h3>
+                <div class="component-palette">
+                    <div class="component-item" draggable="true" data-type="resistor_low" id="comp-resistor_low">
+                        <div class="component-icon">🔵</div>
+                        <div class="component-name">Resistor Bajo (5Ω)</div>
+                    </div>
+                    <div class="component-item" draggable="true" data-type="resistor_medium" id="comp-resistor_medium">
+                        <div class="component-icon">🟠</div>
+                        <div class="component-name">Resistor Medio (50Ω)</div>
+                    </div>
+                    <div class="component-item" draggable="true" data-type="resistor_high" id="comp-resistor_high">
+                        <div class="component-icon">🔴</div>
+                        <div class="component-name">Resistor Alto (200Ω)</div>
+                    </div>
+                </div>
+
+                <h3 style="font-size: 14px; color: #666; margin: 15px 0 10px 0;">Cables Conductores</h3>
+                <div class="component-palette">
+                    <div class="component-item" draggable="true" data-type="cable_red" id="comp-cable_red">
+                        <div class="component-icon">➖</div>
+                        <div class="component-name" style="color: #e74c3c;">Cable Rojo (+)</div>
+                    </div>
+                    <div class="component-item" draggable="true" data-type="cable_blue" id="comp-cable_blue">
+                        <div class="component-icon">➖</div>
+                        <div class="component-name" style="color: #3498db;">Cable Azul (-)</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="sidebar-section">
+                <h2>📦 Componentes Colocados</h2>
+                <div id="placedComponentsList" class="placed-components">
+                    <p style="font-size: 12px; color: #999; text-align: center;">No hay componentes aún</p>
+                </div>
+            </div>
+
+            <div class="sidebar-section">
+                <h2>🧮 Modo de Cálculo</h2>
+                <div class="mode-selector" id="modeSelector" style="display: none;">
+                    <button class="mode-btn active" onclick="setMode('voltage')">Calcular V</button>
+                    <button class="mode-btn" onclick="setMode('current')">Calcular I</button>
+                    <button class="mode-btn" onclick="setMode('resistance')">Calcular R</button>
+                </div>
+                <p id="modeDisabledMsg" style="font-size: 12px; color: #999; text-align: center;">Completa el circuito para ajustar valores</p>
+            </div>
+
+            <div class="sidebar-section" id="inputSection" style="display: none;">
+                <h2>⚙️ Ajustar Valores</h2>
+                <div id="inputContainer"></div>
+            </div>
+
+            <div class="sidebar-section">
+                <h2>⚙️ Acciones</h2>
+                <div class="action-buttons">
+                    <button class="btn btn-primary" id="simulateBtn" onclick="simulateCircuit()" disabled>▶️ Simular</button>
+                    <button class="btn btn-danger" onclick="clearWorkspace()">🗑️ Limpiar</button>
+                </div>
+                <button class="btn btn-secondary" style="width: 100%; margin-top: 10px;" onclick="openHelpModal()">📚 Ayuda</button>
+            </div>
+        </div>
+
+        <div class="canvas-container">
+            <canvas id="canvas3d"></canvas>
+            
+            <div class="workspace-overlay">
+                <h3>📊 Resultados del Circuito</h3>
+                <div class="result-mini" id="voltageResult">
+                    <span class="result-label">Voltaje:</span>
+                    <span class="result-value" id="voltageDisplay">0.0 V</span>
+                </div>
+                <div class="result-mini" id="currentResult">
+                    <span class="result-label">Corriente:</span>
+                    <span class="result-value" id="currentDisplay">0.0 A</span>
+                </div>
+                <div class="result-mini" id="resistanceResult">
+                    <span class="result-label">Resistencia:</span>
+                    <span class="result-value" id="resistanceDisplay">0.0 Ω</span>
+                </div>
+                <div class="result-mini" id="powerResult">
+                    <span class="result-label">Potencia:</span>
+                    <span class="result-value" id="powerDisplay">0.0 W</span>
+                </div>
+
+                <div id="formulaDisplay" style="display: none; background: rgba(102, 126, 234, 0.1); padding: 12px; border-radius: 8px; margin-top: 12px; font-size: 13px; text-align: center; color: #667eea; font-weight: 600;">V = I × R</div>
+                
+                <div id="warningBanner" style="display: none;" class="warning-banner">
+                    ⚠️ Componentes cercanos a sobrecarga
+                </div>
+                
+                <div id="dangerBanner" style="display: none;" class="danger-banner">
+                    🔥 ¡SOBRECARGA! Componentes dañándose
+                </div>
+
+                <div class="controls-help">
+                    <strong>🖱️ Controles:</strong><br>
+                    • Arrastra para rotar<br>
+                    • Rueda para zoom
+                </div>
+
+                <button class="btn btn-secondary" style="width: 100%; margin-top: 12px;" onclick="openExplanationModal()">📚 Ver Explicaciones</button>
+
+                <div id="statusMessage"></div>
+            </div>
+
+            <div class="grid-helper">
+                💡 Tip: Necesitas 1 fuente, al menos 1 resistor y 2 cables
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Ayuda -->
+    <div id="helpModal" class="modal">
+        <div class="modal-content">
+            <span class="close-modal" onclick="closeHelpModal()">&times;</span>
+            <h2>📖 Guía de Uso del Simulador Realista</h2>
+            
+            <h3>🎯 Cómo armar tu circuito</h3>
+            <p><strong>1. Selecciona el tipo de circuito:</strong> Elige entre Serie (los resistores están uno tras otro) o Paralelo (los resistores están en ramas separadas).</p>
+            <p><strong>2. Añade una fuente de energía:</strong> Arrastra una batería, generador AC o fuente DC al área de trabajo.</p>
+            <p><strong>3. Añade resistencias:</strong> Puedes agregar múltiples resistores. ¡Cuidado! Cada resistor tiene un límite de corriente y puede dañarse si se sobrecarga.</p>
+            <p><strong>4. Conecta con cables:</strong> Arrastra el cable rojo (positivo) y el cable azul (negativo) para completar el circuito.</p>
+            <p><strong>5. Simula:</strong> Presiona "Simular" y observa cómo fluye la corriente. Los componentes se calentarán y pueden dañarse si la corriente es muy alta.</p>
+
+            <h3>⚠️ Sistema de Daño Realista</h3>
+            <p><strong>Límites de corriente por resistor:</strong></p>
+            <p>• Resistor Bajo (5Ω): Máximo 3A - Se daña con corrientes superiores</p>
+            <p>• Resistor Medio (50Ω): Máximo 1.5A - Resistencia moderada</p>
+            <p>• Resistor Alto (200Ω): Máximo 0.5A - Muy sensible a sobrecarga</p>
+            
+            <p><strong>Indicadores de salud:</strong></p>
+            <p>• Verde (100-70%): Funcionamiento normal</p>
+            <p>• Amarillo (70-30%): Advertencia, componente calentándose</p>
+            <p>• Rojo (30-0%): ¡Peligro! El componente está dañándose</p>
+            <p>• 0%: Componente destruido - debe ser eliminado</p>
+
+            <h3>⛓️ Tipos de Circuito</h3>
+            <p><strong>Circuito en Serie:</strong> Los resistores están conectados uno tras otro. La corriente es la misma en todos, pero el voltaje se divide. Resistencia total: R_total = R1 + R2 + R3...</p>
+            <p><strong>Circuito en Paralelo:</strong> Los resistores están en ramas separadas. El voltaje es el mismo en todos, pero la corriente se divide. Resistencia total: 1/R_total = 1/R1 + 1/R2 + 1/R3...</p>
+
+            <h3>🔥 ¿Qué causa el daño?</h3>
+            <p>Cuando la corriente que pasa por un resistor excede su capacidad máxima, comienza a calentarse excesivamente (efecto Joule: Q = I²Rt). Este calentamiento degrada el componente progresivamente hasta destruirlo, simulando lo que ocurre en la vida real.</p>
+        </div>
+    </div>
+
+    <!-- Modal de Explicaciones -->
+    <div id="explanationModal" class="modal">
+        <div class="modal-content">
+            <span class="close-modal" onclick="closeExplanationModal()">&times;</span>
+            <h2>📖 Modelos Matemáticos y Conceptos Físicos</h2>
+            
+            <h3>⚡ La Ley de Ohm</h3>
+            <p>La Ley de Ohm es la relación fundamental que describe cómo el voltaje, la corriente y la resistencia se relacionan en un circuito eléctrico:</p>
+            <div class="formula-box">V = I × R</div>
+            <p>Donde:</p>
+            <p><strong>V (Voltaje)</strong>: Es la diferencia de potencial eléctrico, medida en voltios (V). Representa la "presión" que empuja a los electrones a través del circuito.</p>
+            <p><strong>I (Corriente)</strong>: Es el flujo de carga eléctrica, medida en amperios (A). Representa la cantidad de electrones que pasan por un punto del circuito por segundo.</p>
+            <p><strong>R (Resistencia)</strong>: Es la oposición al flujo de corriente, medida en ohmios (Ω). Representa qué tan difícil es para los electrones moverse a través del material.</p>
+
+            <h3>⛓️ Circuitos en Serie vs Paralelo</h3>
+            <p><strong>Circuito en Serie</strong>:</p>
+            <p>En un circuito en serie, los componentes están conectados uno tras otro, formando un único camino para la corriente eléctrica.</p>
+            <div class="formula-box">R_total = R₁ + R₂ + R₃ + ...</div>
+            <p><strong>Características importantes</strong>:</p>
+            <p>• La corriente es <strong>la misma</strong> en todos los componentes: I_total = I₁ = I₂ = I₃</p>
+            <p>• El voltaje se <strong>divide</strong> entre los componentes: V_total = V₁ + V₂ + V₃</p>
+            <p>• Si un componente falla, todo el circuito se interrumpe</p>
+            <p>• Cada resistor adicional <strong>aumenta</strong> la resistencia total, reduciendo la corriente</p>
+            
+            <p><strong>Ejemplo práctico</strong>: Luces navideñas antiguas en serie - si una se quema, todas se apagan.</p>
+
+            <p><strong>Circuito en Paralelo</strong>:</p>
+            <p>En un circuito en paralelo, los componentes están conectados en ramas separadas, ofreciendo múltiples caminos para la corriente.</p>
+            <div class="formula-box">1/R_total = 1/R₁ + 1/R₂ + 1/R₃ + ...</div>
+            <p><strong>Características importantes</strong>:</p>
+            <p>• El voltaje es <strong>el mismo</strong> en todos los componentes: V_total = V₁ = V₂ = V₃</p>
+            <p>• La corriente se <strong>divide</strong> entre las ramas: I_total = I₁ + I₂ + I₃</p>
+            <p>• Si un componente falla, los demás siguen funcionando</p>
+            <p>• Cada resistor adicional <strong>disminuye</strong> la resistencia total, aumentando la corriente total</p>
+            
+            <p><strong>Ejemplo práctico</strong>: Enchufes en tu casa - puedes usar varios aparatos independientemente.</p>
+
+            <h3>🔥 El Efecto Joule y el Daño por Sobrecarga</h3>
+            <p>El Efecto Joule describe cómo la corriente eléctrica genera calor al pasar por un conductor con resistencia:</p>
+            <div class="formula-box">Q = I² × R × t</div>
+            <p>Donde Q es el calor generado (en Julios), I es la corriente (A), R es la resistencia (Ω), y t es el tiempo (s).</p>
+            
+            <p><strong>¿Por qué se dañan los componentes?</strong></p>
+            <p>Cuando la corriente excede el límite de diseño de un resistor, se genera calor excesivo. Este calor:</p>
+            <p>• <strong>Degrada el material</strong>: Las altas temperaturas rompen las estructuras moleculares del resistor</p>
+            <p>• <strong>Cambia la resistencia</strong>: El resistor puede aumentar o disminuir su resistencia de forma incontrolada</p>
+            <p>• <strong>Causa fallas permanentes</strong>: El componente puede quemarse, agrietarse o incluso explotar</p>
+            
+            <p><strong>Potencia disipada y límites</strong>:</p>
+            <div class="formula-box">P = I² × R</div>
+            <p>Cada resistor tiene un límite de potencia (típicamente 0.25W, 0.5W, 1W, etc.). Cuando I² × R excede este límite:</p>
+            <p>• El resistor se calienta por encima de su temperatura de operación (típicamente 70°C)</p>
+            <p>• Comienza la degradación térmica del material</p>
+            <p>• El componente pierde su valor nominal y eventualmente se destruye</p>
+
+            <p><strong>En este simulador</strong>:</p>
+            <p>Cada tipo de resistor tiene límites realistas:</p>
+            <p>• <strong>Resistor Bajo (5Ω)</strong>: Diseñado para corrientes hasta 3A (potencia máxima ≈ 45W)</p>
+            <p>• <strong>Resistor Medio (50Ω)</strong>: Diseñado para corrientes hasta 1.5A (potencia máxima ≈ 112W)</p>
+            <p>• <strong>Resistor Alto (200Ω)</strong>: Diseñado para corrientes hasta 0.5A (potencia máxima ≈ 50W)</p>
+            
+            <p>Cuando la corriente excede estos límites, el componente comienza a perder "salud" progresivamente. La tasa de daño es proporcional a cuánto se excede el límite: más corriente = daño más rápido.</p>
+
+            <h3>🔋 Comportamiento Real de las Fuentes</h3>
+            <p>En la realidad, las fuentes de voltaje no son perfectas:</p>
+            <p>• Tienen una <strong>resistencia interna</strong> que causa caídas de voltaje bajo carga alta</p>
+            <p>• Tienen un <strong>límite de corriente</strong> que pueden suministrar</p>
+            <p>• La batería se descarga con el tiempo, reduciendo su voltaje</p>
+            <p>• Los generadores pueden sobrecalentarse si se demanda demasiada corriente</p>
+
+            <h3>⚡ Potencia Eléctrica y Consumo</h3>
+            <p>La potencia eléctrica es la tasa a la que se consume o disipa energía eléctrica en un circuito:</p>
+            <div class="formula-box">P = V × I = I²R = V²/R</div>
+            
+            <p><strong>En circuitos serie</strong>:</p>
+            <p>• Potencia total: P_total = P₁ + P₂ + P₃</p>
+            <p>• Cada resistor disipa: P = I² × R (misma I, diferente R)</p>
+            <p>• Los resistores con mayor resistencia disipan más potencia</p>
+            
+            <p><strong>En circuitos paralelo</strong>:</p>
+            <p>• Potencia total: P_total = P₁ + P₂ + P₃</p>
+            <p>• Cada resistor disipa: P = V²/R (mismo V, diferente R)</p>
+            <p>• Los resistores con menor resistencia disipan más potencia</p>
+
+            <h3>🔬 Consecuencias de la Sobrecarga en Componentes Reales</h3>
+            <p><strong>Fusibles y Disyuntores</strong>:</p>
+            <p>Son dispositivos de protección diseñados para fallar intencionalmente cuando la corriente es excesiva. Un fusible contiene un alambre delgado que se funde y corta el circuito, similar a cómo nuestros resistores se "dañan" permanentemente.</p>
+            
+            <p><strong>Resistores de Potencia</strong>:</p>
+            <p>Los resistores de alta potencia (como los usados en fuentes de alimentación) tienen cuerpos más grandes y disipadores de calor para manejar corrientes altas. Aún así, exceder sus límites causa:</p>
+            <p>• Descoloración y quemaduras visibles</p>
+            <p>• Olor a quemado característico</p>
+            <p>• Cambio permanente en el valor de resistencia</p>
+            <p>• En casos extremos, fuego o explosión</p>
+            
+            <p><strong>Cables y Conductores</strong>:</p>
+            <p>Los cables también tienen límites de corriente (amperaje) basados en su grosor (calibre). Un cable muy delgado con corriente alta se comporta como un resistor no deseado, generando calor que puede derretir el aislamiento o causar incendios.</p>
+
+            <h3>🎯 Aplicaciones Prácticas del Conocimiento</h3>
+            <p><strong>Diseño de circuitos seguros</strong>:</p>
+            <p>• Siempre calcular la corriente esperada: I = V/R_total</p>
+            <p>• Verificar que cada componente puede manejar esa corriente</p>
+            <p>• Incluir un margen de seguridad (típicamente usar componentes con 50-100% más capacidad)</p>
+            <p>• Agregar fusibles o disyuntores para protección</p>
+            
+            <p><strong>Eficiencia energética</strong>:</p>
+            <p>• En serie: útil cuando necesitas dividir voltaje (divisores de voltaje)</p>
+            <p>• En paralelo: útil cuando necesitas redundancia y mantener voltaje constante</p>
+            <p>• Minimizar resistencias parasitas para reducir pérdidas de potencia (P = I²R)</p>
+            
+            <p><strong>Diagnóstico de fallas</strong>:</p>
+            <p>• Resistor caliente = posible sobrecarga o valor incorrecto</p>
+            <p>• Fusible quemado = hubo una sobrecorriente (corto circuito o componente defectuoso)</p>
+            <p>• Voltaje bajo = posible resistencia excesiva en el circuito o fuente débil</p>
+
+            <h3>📐 Fórmulas Importantes del Simulador</h3>
+            <p><strong>Cálculo de resistencia total</strong>:</p>
+            <p>• Serie: R_total = R₁ + R₂ + R₃ + ...</p>
+            <p>• Paralelo: R_total = 1 / (1/R₁ + 1/R₂ + 1/R₃ + ...)</p>
+            
+            <p><strong>Distribución de corriente (Paralelo)</strong>:</p>
+            <p>• La corriente se divide proporcionalmente inversa a la resistencia</p>
+            <p>• I₁/I₂ = R₂/R₁ (más corriente va por el camino de menor resistencia)</p>
+            
+            <p><strong>Distribución de voltaje (Serie)</strong>:</p>
+            <p>• El voltaje se divide proporcionalmente a la resistencia</p>
+            <p>• V₁/V₂ = R₁/R₂ (mayor resistencia = mayor caída de voltaje)</p>
+            
+            <p><strong>Verificación de salud del componente</strong>:</p>
+            <p>• Si I > I_max: Daño = (I - I_max) / I_max × factor_de_tiempo</p>
+            <p>• Salud disminuye proporcionalmente al exceso de corriente</p>
+            <p>• Salud = 0%: Componente destruido y debe ser removido</p>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        let scene, camera, renderer, workspaceGroup;
+        let placedComponents = [];
+        let isDragging = false;
+        let previousMousePosition = { x: 0, y: 0 };
+        let rotation = { x: 0.2, y: 0.3 };
+        let isSimulating = false;
+        let electrons = [];
+        let currentMode = 'voltage';
+        let values = { voltage: 12, current: 2, resistance: 6 };
+        let manualMode = false;
+        let circuitType = 'series'; // 'series' o 'parallel'
+        let componentIdCounter = 0;
+
+        const componentDefinitions = {
+            battery: { voltage: 12, name: 'Batería 12V', icon: '🔋', category: 'power' },
+            ac_generator: { voltage: 110, name: 'Generador AC', icon: '⚡', category: 'power' },
+            dc_source: { voltage: 24, name: 'Fuente DC', icon: '🔌', category: 'power' },
+            resistor_low: { 
+                resistance: 5, 
+                name: 'Resistor Bajo', 
+                icon: '🔵', 
+                category: 'resistor',
+                maxCurrent: 3,
+                ratedPower: 45
+            },
+            resistor_medium: { 
+                resistance: 50, 
+                name: 'Resistor Medio', 
+                icon: '🟠', 
+                category: 'resistor',
+                maxCurrent: 1.5,
+                ratedPower: 112
+            },
+            resistor_high: { 
+                resistance: 200, 
+                name: 'Resistor Alto', 
+                icon: '🔴', 
+                category: 'resistor',
+                maxCurrent: 0.5,
+                ratedPower: 50
+            },
+            cable_red: { name: 'Cable Rojo', icon: '➖', category: 'cable', color: 'red' },
+            cable_blue: { name: 'Cable Azul', icon: '➖', category: 'cable', color: 'blue' }
+        };
+
+        function initThree() {
+            const container = document.getElementById('canvas3d');
+            scene = new THREE.Scene();
+            camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 1000);
+            camera.position.set(0, 5, 20);
+            camera.lookAt(0, 0, 0);
+
+            renderer = new THREE.WebGLRenderer({ canvas: container, antialias: true, alpha: true });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            renderer.setClearColor(0x000000, 0);
+
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambientLight);
+
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            directionalLight.position.set(5, 10, 5);
+            scene.add(directionalLight);
+
+            const directionalLight2 = new THREE.DirectionalLight(0xffffff, 0.4);
+            directionalLight2.position.set(-5, -10, -5);
+            scene.add(directionalLight2);
+
+            workspaceGroup = new THREE.Group();
+            scene.add(workspaceGroup);
+
+            setupControls();
+            setupDragAndDrop();
+            animate();
+        }
+
+        function setCircuitType(type) {
+            circuitType = type;
+            document.querySelectorAll('.circuit-type-btn').forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+            
+            if (placedComponents.length > 0) {
+                showStatus(`Tipo de circuito cambiado a ${type === 'series' ? 'Serie' : 'Paralelo'}. Limpia y reconstruye el circuito.`, 'warning');
+            }
+            
+            recreate3DComponents();
+        }
+
+        function setupDragAndDrop() {
+            const canvas = document.getElementById('canvas3d');
+            
+            document.querySelectorAll('.component-item').forEach(item => {
+                item.addEventListener('dragstart', (e) => {
+                    const type = e.target.dataset.type || e.target.closest('.component-item').dataset.type;
+                    e.dataTransfer.setData('componentType', type);
+                });
+            });
+
+            canvas.addEventListener('dragover', (e) => {
+                e.preventDefault();
+            });
+
+            canvas.addEventListener('drop', (e) => {
+                e.preventDefault();
+                const componentType = e.dataTransfer.getData('componentType');
+                if (componentType) {
+                    addComponent(componentType);
+                }
+            });
+        }
+
+        function addComponent(type) {
+            const definition = componentDefinitions[type];
+            if (!definition) return;
+
+            const category = definition.category;
+
+            // Verificar límites por categoría
+            if (category === 'power') {
+                const existingPower = placedComponents.find(c => 
+                    componentDefinitions[c.type].category === 'power'
+                );
+                if (existingPower) {
+                    showStatus('❌ Solo puedes tener una fuente de energía', 'error');
+                    return;
+                }
+            }
+
+            if (category === 'cable') {
+                const redCable = placedComponents.find(c => c.type === 'cable_red');
+                const blueCable = placedComponents.find(c => c.type === 'cable_blue');
+                
+                if (type === 'cable_red' && redCable) {
+                    showStatus('❌ Ya tienes el cable rojo', 'error');
+                    return;
+                }
+                if (type === 'cable_blue' && blueCable) {
+                    showStatus('❌ Ya tienes el cable azul', 'error');
+                    return;
+                }
+            }
+
+            const component = {
+                id: ++componentIdCounter,
+                type: type,
+                definition: definition,
+                health: 100,
+                current: 0,
+                isDamaged: false
+            };
+
+            placedComponents.push(component);
+            recreate3DComponents();
+            updateUI();
+            showStatus(`✅ ${definition.name} agregado`, 'success');
+        }
+
+        function recreate3DComponents() {
+            // Limpiar workspace 3D
+            workspaceGroup.children = [];
+            
+            // Recrear todos los componentes
+            const hasPower = placedComponents.some(c => componentDefinitions[c.type].category === 'power');
+            const resistors = placedComponents.filter(c => componentDefinitions[c.type].category === 'resistor');
+            const hasRedCable = placedComponents.some(c => c.type === 'cable_red');
+            const hasBlueCable = placedComponents.some(c => c.type === 'cable_blue');
+
+            if (hasPower) {
+                const powerComp = placedComponents.find(c => componentDefinitions[c.type].category === 'power');
+                create3DPowerSource(powerComp.type);
+            }
+
+            if (resistors.length > 0) {
+                resistors.forEach((resistor, index) => {
+                    create3DResistor(resistor, index, resistors.length);
+                });
+            }
+
+            if (hasRedCable && hasBlueCable) {
+                createCables(resistors.length);
+            }
+        }
+
+        function create3DPowerSource(type) {
+            if (type === 'battery') {
+                createBattery();
+            } else if (type === 'ac_generator') {
+                createACGenerator();
+            } else if (type === 'dc_source') {
+                createDCSource();
+            }
+        }
+
+        function createBattery() {
+            const group = new THREE.Group();
+            const batteryGeom = new THREE.BoxGeometry(1.5, 2.5, 0.5);
+            const batteryMat = new THREE.MeshPhongMaterial({ color: 0x2c3e50 });
+            const battery = new THREE.Mesh(batteryGeom, batteryMat);
+            battery.position.set(-5, 0, 0);
+            group.add(battery);
+
+            const posTermGeom = new THREE.BoxGeometry(0.3, 0.5, 0.3);
+            const posTerm = new THREE.Mesh(posTermGeom, new THREE.MeshPhongMaterial({ color: 0xe74c3c }));
+            posTerm.position.set(-5, 1.5, 0);
+            group.add(posTerm);
+
+            const negTerm = new THREE.Mesh(posTermGeom, new THREE.MeshPhongMaterial({ color: 0x3498db }));
+            negTerm.position.set(-5, -1.5, 0);
+            group.add(negTerm);
+
+            group.userData.componentType = 'power';
+            workspaceGroup.add(group);
+        }
+
+        function createACGenerator() {
+            const group = new THREE.Group();
+            const generatorGeom = new THREE.CylinderGeometry(1, 1, 2, 32);
+            const generator = new THREE.Mesh(generatorGeom, new THREE.MeshPhongMaterial({ color: 0x27ae60 }));
+            generator.position.set(-5, 0, 0);
+            group.add(generator);
+
+            const ringGeom = new THREE.TorusGeometry(0.8, 0.15, 16, 32);
+            const ring = new THREE.Mesh(ringGeom, new THREE.MeshPhongMaterial({ color: 0xf39c12 }));
+            ring.position.set(-5, 0, 0);
+            ring.rotation.x = Math.PI / 2;
+            ring.userData.isACRing = true;
+            group.add(ring);
+
+            const termGeom = new THREE.BoxGeometry(0.3, 0.5, 0.3);
+            const term1 = new THREE.Mesh(termGeom, new THREE.MeshPhongMaterial({ color: 0xe74c3c }));
+            term1.position.set(-5, 1.5, 0);
+            group.add(term1);
+            const term2 = new THREE.Mesh(termGeom, new THREE.MeshPhongMaterial({ color: 0x3498db }));
+            term2.position.set(-5, -1.5, 0);
+            group.add(term2);
+
+            group.userData.componentType = 'power';
+            workspaceGroup.add(group);
+        }
+
+        function createDCSource() {
+            const group = new THREE.Group();
+            const sourceGeom = new THREE.BoxGeometry(2, 2, 1);
+            const source = new THREE.Mesh(sourceGeom, new THREE.MeshPhongMaterial({ color: 0x34495e }));
+            source.position.set(-5, 0, 0);
+            group.add(source);
+
+            const panelGeom = new THREE.BoxGeometry(1.8, 1.8, 0.1);
+            const panel = new THREE.Mesh(panelGeom, new THREE.MeshPhongMaterial({ color: 0x1abc9c }));
+            panel.position.set(-5, 0, 0.6);
+            group.add(panel);
+
+            const termGeom = new THREE.CylinderGeometry(0.15, 0.15, 0.5, 16);
+            const term1 = new THREE.Mesh(termGeom, new THREE.MeshPhongMaterial({ color: 0xe74c3c }));
+            term1.position.set(-5, 1.5, 0);
+            group.add(term1);
+            const term2 = new THREE.Mesh(termGeom, new THREE.MeshPhongMaterial({ color: 0x3498db }));
+            term2.position.set(-5, -1.5, 0);
+            group.add(term2);
+
+            group.userData.componentType = 'power';
+            workspaceGroup.add(group);
+        }
+
+        function create3DResistor(resistorComponent, index, total) {
+            const group = new THREE.Group();
+            const type = resistorComponent.type;
+            let color = 0xf39c12;
+            let size = 0.3;
+            let bandColors = [0x8b4513, 0xff0000, 0x00ff00, 0xffd700];
+            
+            if (type === 'resistor_low') {
+                color = 0x3498db;
+                size = 0.4;
+                bandColors = [0x000000, 0x000000, 0xffd700, 0xffd700];
+            } else if (type === 'resistor_high') {
+                color = 0xe74c3c;
+                size = 0.25;
+                bandColors = [0xff0000, 0xff0000, 0x8b4513, 0xffd700];
+            }
+
+            // Ajustar color si está dañado
+            if (resistorComponent.health < 70) {
+                color = 0x8b0000; // Rojo oscuro
+            }
+
+            const resistorGeom = new THREE.CylinderGeometry(size, size, 2, 16);
+            const resistor = new THREE.Mesh(resistorGeom, new THREE.MeshPhongMaterial({ 
+                color: color,
+                emissive: resistorComponent.health < 30 ? 0xff0000 : 0x000000,
+                emissiveIntensity: resistorComponent.health < 30 ? 0.3 : 0
+            }));
+            resistor.rotation.z = Math.PI / 2;
+            
+            // Posicionar según el tipo de circuito y número de resistores
+            if (circuitType === 'series') {
+                const spacing = 10 / (total + 1);
+                resistor.position.set(-5 + spacing * (index + 1), 0, 0);
+            } else { // parallel
+                const ySpacing = 8 / (total + 1);
+                resistor.position.set(5, -4 + ySpacing * (index + 1), 0);
+            }
+            
+            group.add(resistor);
+
+            // Bandas de color
+            for (let i = 0; i < 4; i++) {
+                const bandGeom = new THREE.CylinderGeometry(size + 0.01, size + 0.01, 0.15, 16);
+                const band = new THREE.Mesh(bandGeom, new THREE.MeshPhongMaterial({ color: bandColors[i] }));
+                band.rotation.z = Math.PI / 2;
+                band.position.copy(resistor.position);
+                band.position.x += -0.8 + i * 0.5;
+                group.add(band);
+            }
+
+            group.userData.componentType = 'resistor';
+            group.userData.componentId = resistorComponent.id;
+            workspaceGroup.add(group);
+        }
+
+        function createCables(numResistors) {
+            const hasRedCable = placedComponents.find(c => c.type === 'cable_red');
+            const hasBlueCable = placedComponents.find(c => c.type === 'cable_blue');
+
+            if (hasRedCable) {
+                const cableMat = new THREE.MeshPhongMaterial({ color: 0xe74c3c });
+                
+                if (circuitType === 'series') {
+                    // Cables para circuito en serie
+                    const topCableGeom = new THREE.CylinderGeometry(0.1, 0.1, 10, 8);
+                    const topCable = new THREE.Mesh(topCableGeom, cableMat);
+                    topCable.rotation.z = Math.PI / 2;
+                    topCable.position.set(0, 5.5, 0);
+                    topCable.userData.componentType = 'cable';
+                    workspaceGroup.add(topCable);
+
+                    const vCableGeom = new THREE.CylinderGeometry(0.1, 0.1, 8, 8);
+                    const leftTopCable = new THREE.Mesh(vCableGeom, cableMat);
+                    leftTopCable.position.set(-5, 1.5, 0);
+                    leftTopCable.userData.componentType = 'cable';
+                    workspaceGroup.add(leftTopCable);
+
+                    const rightTopCable = new THREE.Mesh(vCableGeom, cableMat);
+                    rightTopCable.position.set(5, 1.5, 0);
+                    rightTopCable.userData.componentType = 'cable';
+                    workspaceGroup.add(rightTopCable);
+                } else {
+                    // Cables para circuito en paralelo
+                    const vCableGeom = new THREE.CylinderGeometry(0.1, 0.1, 8, 8);
+                    const leftTopCable = new THREE.Mesh(vCableGeom, cableMat);
+                    leftTopCable.position.set(-5, 1.5, 0);
+                    leftTopCable.userData.componentType = 'cable';
+                    workspaceGroup.add(leftTopCable);
+
+                    // Cable horizontal superior derecho
+                    const topRightCableGeom = new THREE.CylinderGeometry(0.1, 0.1, 10, 8);
+                    const topRightCable = new THREE.Mesh(topRightCableGeom, cableMat);
+                    topRightCable.rotation.z = Math.PI / 2;
+                    topRightCable.position.set(0, 5.5, 0);
+                    topRightCable.userData.componentType = 'cable';
+                    workspaceGroup.add(topRightCable);
+
+                    // Cables verticales para cada resistor
+                    for (let i = 0; i < numResistors; i++) {
+                        const ySpacing = 8 / (numResistors + 1);
+                        const yPos = -4 + ySpacing * (i + 1);
+                        
+                        const vCable = new THREE.CylinderGeometry(0.1, 0.1, 2, 8);
+                        const cable = new THREE.Mesh(vCable, cableMat);
+                        cable.position.set(5, yPos + 2, 0);
+                        cable.userData.componentType = 'cable';
+                        workspaceGroup.add(cable);
+                    }
+                }
+            }
+
+            if (hasBlueCable) {
+                const bottomCableMat = new THREE.MeshPhongMaterial({ color: 0x3498db });
+                
+                if (circuitType === 'series') {
+                    // Cables para circuito en serie
+                    const bottomCableGeom = new THREE.CylinderGeometry(0.1, 0.1, 10, 8);
+                    const bottomCable = new THREE.Mesh(bottomCableGeom, bottomCableMat);
+                    bottomCable.rotation.z = Math.PI / 2;
+                    bottomCable.position.set(0, -5.5, 0);
+                    bottomCable.userData.componentType = 'cable';
+                    workspaceGroup.add(bottomCable);
+
+                    const vCableGeom = new THREE.CylinderGeometry(0.1, 0.1, 8, 8);
+                    const leftBottomCable = new THREE.Mesh(vCableGeom, bottomCableMat);
+                    leftBottomCable.position.set(-5, -1.5, 0);
+                    leftBottomCable.userData.componentType = 'cable';
+                    workspaceGroup.add(leftBottomCable);
+
+                    const rightBottomCable = new THREE.Mesh(vCableGeom, bottomCableMat);
+                    rightBottomCable.position.set(5, -1.5, 0);
+                    rightBottomCable.userData.componentType = 'cable';
+                    workspaceGroup.add(rightBottomCable);
+                } else {
+                    // Cables para circuito en paralelo
+                    const vCableGeom = new THREE.CylinderGeometry(0.1, 0.1, 8, 8);
+                    const leftBottomCable = new THREE.Mesh(vCableGeom, bottomCableMat);
+                    leftBottomCable.position.set(-5, -1.5, 0);
+                    leftBottomCable.userData.componentType = 'cable';
+                    workspaceGroup.add(leftBottomCable);
+
+                    // Cable horizontal inferior derecho
+                    const bottomRightCableGeom = new THREE.CylinderGeometry(0.1, 0.1, 10, 8);
+                    const bottomRightCable = new THREE.Mesh(bottomRightCableGeom, bottomCableMat);
+                    bottomRightCable.rotation.z = Math.PI / 2;
+                    bottomRightCable.position.set(0, -5.5, 0);
+                    bottomRightCable.userData.componentType = 'cable';
+                    workspaceGroup.add(bottomRightCable);
+
+                    // Cables verticales para cada resistor
+                    for (let i = 0; i < numResistors; i++) {
+                        const ySpacing = 8 / (numResistors + 1);
+                        const yPos = -4 + ySpacing * (i + 1);
+                        
+                        const vCable = new THREE.CylinderGeometry(0.1, 0.1, 2, 8);
+                        const cable = new THREE.Mesh(vCable, bottomCableMat);
+                        cable.position.set(5, yPos - 2, 0);
+                        cable.userData.componentType = 'cable';
+                        workspaceGroup.add(cable);
+                    }
+                }
+            }
+        }
+
+        function updateUI() {
+            const list = document.getElementById('placedComponentsList');
+            
+            if (placedComponents.length === 0) {
+                list.innerHTML = '<p style="font-size: 12px; color: #999; text-align: center;">No hay componentes aún</p>';
+            } else {
+                list.innerHTML = placedComponents.map(comp => {
+                    const isResistor = componentDefinitions[comp.type].category === 'resistor';
+                    const healthClass = comp.health > 70 ? '' : comp.health > 30 ? 'warning' : 'danger';
+                    const itemClass = comp.health === 0 ? 'damaged' : '';
+                    
+                    return `
+                        <div class="placed-item ${itemClass}">
+                            <div class="placed-item-info">
+                                <span style="font-size: 18px;">${comp.definition.icon}</span>
+                                <span>${comp.definition.name}</span>
+                                ${isResistor ? `
+                                    <div class="health-bar">
+                                        <div class="health-fill ${healthClass}" style="width: ${comp.health}%"></div>
+                                    </div>
+                                ` : ''}
+                            </div>
+                            <button class="remove-btn" onclick="removeComponent(${comp.id})">✕</button>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            // Actualizar progreso
+            const current = placedComponents.length;
+            const maxComponents = 10;
+            const percentage = Math.min((current / maxComponents) * 100, 100);
+            
+            document.getElementById('progressText').textContent = `${current}`;
+            document.getElementById('progressFill').style.width = `${percentage}%`;
+
+            // Verificar si el circuito está completo
+            const hasPower = placedComponents.some(c => componentDefinitions[c.type].category === 'power');
+            const hasResistor = placedComponents.some(c => componentDefinitions[c.type].category === 'resistor');
+            const hasRedCable = placedComponents.some(c => c.type === 'cable_red');
+            const hasBlueCable = placedComponents.some(c => c.type === 'cable_blue');
+
+            const isComplete = hasPower && hasResistor && hasRedCable && hasBlueCable;
+            document.getElementById('simulateBtn').disabled = !isComplete;
+
+            if (isComplete) {
+                document.getElementById('modeSelector').style.display = 'flex';
+                document.getElementById('modeDisabledMsg').style.display = 'none';
+                document.getElementById('inputSection').style.display = 'block';
+                document.getElementById('formulaDisplay').style.display = 'block';
+                
+                if (!manualMode) {
+                    calculateCircuitValues();
+                    updateInputs();
+                }
+                
+                showStatus('✅ Circuito completo! Ajusta valores o presiona Simular', 'success');
+            } else {
+                document.getElementById('modeSelector').style.display = 'none';
+                document.getElementById('modeDisabledMsg').style.display = 'block';
+                document.getElementById('inputSection').style.display = 'none';
+                document.getElementById('formulaDisplay').style.display = 'none';
+            }
+        }
+
+        function calculateCircuitValues() {
+            const powerComp = placedComponents.find(c => componentDefinitions[c.type].category === 'power');
+            const resistors = placedComponents.filter(c => componentDefinitions[c.type].category === 'resistor');
+            
+            if (!powerComp || resistors.length === 0) return;
+
+            values.voltage = componentDefinitions[powerComp.type].voltage;
+            
+            // Calcular resistencia total según tipo de circuito
+            if (circuitType === 'series') {
+                values.resistance = resistors.reduce((sum, r) => 
+                    sum + componentDefinitions[r.type].resistance, 0);
+            } else { // parallel
+                const reciprocalSum = resistors.reduce((sum, r) => 
+                    sum + (1 / componentDefinitions[r.type].resistance), 0);
+                values.resistance = 1 / reciprocalSum;
+            }
+            
+            values.current = values.voltage / values.resistance;
+            calculate();
+        }
+
+        function removeComponent(id) {
+            const component = placedComponents.find(c => c.id === id);
+            if (!component) return;
+
+            placedComponents = placedComponents.filter(c => c.id !== id);
+            recreate3DComponents();
+            clearElectrons();
+            isSimulating = false;
+            updateUI();
+            updateResults(0, 0, 0, 0);
+            showStatus('Componente eliminado', 'warning');
+        }
+
+        function clearWorkspace() {
+            workspaceGroup.children = [];
+            placedComponents = [];
+            clearElectrons();
+            isSimulating = false;
+            manualMode = false;
+            updateUI();
+            updateResults(0, 0, 0, 0);
+            document.getElementById('warningBanner').style.display = 'none';
+            document.getElementById('dangerBanner').style.display = 'none';
+            showStatus('Workspace limpiado', 'success');
+        }
+
+        function setMode(mode) {
+            currentMode = mode;
+            manualMode = true;
+            document.querySelectorAll('.mode-btn').forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+            updateInputs();
+            calculate();
+        }
+
+        function updateInputs() {
+            const container = document.getElementById('inputContainer');
+            let html = '';
+
+            if (currentMode === 'voltage') {
+                html = `
+                    <div class="input-group">
+                        <label>Corriente (I) - Amperios</label>
+                        <input type="number" id="current" value="${values.current.toFixed(2)}" min="0" step="0.1" oninput="updateValue('current', this.value)">
+                        <div class="slider-container">
+                            <input type="range" min="0" max="10" step="0.1" value="${values.current}" oninput="updateValue('current', this.value)">
+                        </div>
+                    </div>
+                    <div class="input-group">
+                        <label>Resistencia (R) - Ohmios</label>
+                        <input type="number" id="resistance" value="${values.resistance.toFixed(2)}" min="0" step="0.1" oninput="updateValue('resistance', this.value)">
+                        <div class="slider-container">
+                            <input type="range" min="0" max="300" step="0.1" value="${values.resistance}" oninput="updateValue('resistance', this.value)">
+                        </div>
+                    </div>
+                `;
+            } else if (currentMode === 'current') {
+                html = `
+                    <div class="input-group">
+                        <label>Voltaje (V) - Voltios</label>
+                        <input type="number" id="voltage" value="${values.voltage.toFixed(2)}" min="0" step="0.1" oninput="updateValue('voltage', this.value)">
+                        <div class="slider-container">
+                            <input type="range" min="0" max="250" step="0.1" value="${values.voltage}" oninput="updateValue('voltage', this.value)">
+                        </div>
+                    </div>
+                    <div class="input-group">
+                        <label>Resistencia (R) - Ohmios</label>
+                        <input type="number" id="resistance" value="${values.resistance.toFixed(2)}" min="0" step="0.1" oninput="updateValue('resistance', this.value)">
+                        <div class="slider-container">
+                            <input type="range" min="0" max="300" step="0.1" value="${values.resistance}" oninput="updateValue('resistance', this.value)">
+                        </div>
+                    </div>
+                `;
+            } else {
+                html = `
+                    <div class="input-group">
+                        <label>Voltaje (V) - Voltios</label>
+                        <input type="number" id="voltage" value="${values.voltage.toFixed(2)}" min="0" step="0.1" oninput="updateValue('voltage', this.value)">
+                        <div class="slider-container">
+                            <input type="range" min="0" max="250" step="0.1" value="${values.voltage}" oninput="updateValue('voltage', this.value)">
+                        </div>
+                    </div>
+                    <div class="input-group">
+                        <label>Corriente (I) - Amperios</label>
+                        <input type="number" id="current" value="${values.current.toFixed(2)}" min="0" step="0.1" oninput="updateValue('current', this.value)">
+                        <div class="slider-container">
+                            <input type="range" min="0" max="10" step="0.1" value="${values.current}" oninput="updateValue('current', this.value)">
+                        </div>
+                    </div>
+                `;
+            }
+
+            container.innerHTML = html;
+        }
+
+        function updateValue(param, value) {
+            values[param] = parseFloat(value) || 0;
+            manualMode = true;
+            
+            const input = document.getElementById(param);
+            if (input) {
+                input.value = parseFloat(value).toFixed(2);
+                const slider = input.nextElementSibling?.querySelector('input[type="range"]');
+                if (slider) slider.value = value;
+            }
+
+            calculate();
+        }
+
+        function calculate() {
+            if (currentMode === 'voltage') {
+                values.voltage = values.current * values.resistance;
+                document.getElementById('formulaDisplay').textContent = `V = I × R = ${values.current.toFixed(2)} × ${values.resistance.toFixed(2)}`;
+            } else if (currentMode === 'current') {
+                if (values.resistance > 0) {
+                    values.current = values.voltage / values.resistance;
+                    document.getElementById('formulaDisplay').textContent = `I = V / R = ${values.voltage.toFixed(2)} / ${values.resistance.toFixed(2)}`;
+                } else {
+                    values.current = 0;
+                    document.getElementById('formulaDisplay').textContent = 'I = V / R (R no puede ser 0)';
+                }
+            } else {
+                if (values.current > 0) {
+                    values.resistance = values.voltage / values.current;
+                    document.getElementById('formulaDisplay').textContent = `R = V / I = ${values.voltage.toFixed(2)} / ${values.current.toFixed(2)}`;
+                } else {
+                    values.resistance = 0;
+                    document.getElementById('formulaDisplay').textContent = 'R = V / I (I no puede ser 0)';
+                }
+            }
+
+            const power = values.voltage * values.current;
+            updateResults(values.voltage, values.current, values.resistance, power);
+            
+            if (isSimulating) {
+                checkComponentHealth();
+            }
+        }
+
+        function simulateCircuit() {
+            const power = placedComponents.find(c => componentDefinitions[c.type].category === 'power');
+            const resistors = placedComponents.filter(c => componentDefinitions[c.type].category === 'resistor');
+            const hasRedCable = placedComponents.some(c => c.type === 'cable_red');
+            const hasBlueCable = placedComponents.some(c => c.type === 'cable_blue');
+
+            if (!power || resistors.length === 0 || !hasRedCable || !hasBlueCable) {
+                showStatus('⚠️ Circuito incompleto', 'error');
+                return;
+            }
+
+            if (!manualMode) {
+                calculateCircuitValues();
+            }
+
+            // Calcular corriente por cada resistor
+            resistors.forEach(resistor => {
+                if (circuitType === 'series') {
+                    resistor.current = values.current;
+                } else { // parallel
+                    const rValue = componentDefinitions[resistor.type].resistance;
+                    resistor.current = values.voltage / rValue;
+                }
+            });
+
+            const powerValue = values.voltage * values.current;
+            updateResults(values.voltage, values.current, values.resistance, powerValue);
+            createElectrons();
+            isSimulating = true;
+            showStatus('✅ Simulación en ejecución', 'success');
+        }
+
+        function checkComponentHealth() {
+            const resistors = placedComponents.filter(c => componentDefinitions[c.type].category === 'resistor');
+            let hasWarning = false;
+            let hasDanger = false;
+
+            resistors.forEach(resistor => {
+                const maxCurrent = componentDefinitions[resistor.type].maxCurrent;
+                const current = resistor.current;
+
+                if (current > maxCurrent) {
+                    // Calcular daño proporcional al exceso de corriente
+                    const overloadFactor = (current - maxCurrent) / maxCurrent;
+                    const damageRate = overloadFactor * 0.5; // 0.5% por frame de exceso
+                    
+                    resistor.health = Math.max(0, resistor.health - damageRate);
+                    
+                    if (resistor.health === 0 && !resistor.isDamaged) {
+                        resistor.isDamaged = true;
+                        showStatus(`💥 ${resistor.definition.name} se ha quemado por sobrecarga!`, 'error');
+                    }
+
+                    hasDanger = true;
+                } else if (current > maxCurrent * 0.7) {
+                    hasWarning = true;
+                }
+
+                // Actualizar visualización 3D
+                updateResistorVisual(resistor);
+            });
+
+            // Mostrar banners de advertencia
+            document.getElementById('warningBanner').style.display = hasWarning && !hasDanger ? 'block' : 'none';
+            document.getElementById('dangerBanner').style.display = hasDanger ? 'block' : 'none';
+
+            // Actualizar UI de componentes
+            updateUI();
+
+            // Actualizar clases de resultado según estado
+            const currentResult = document.getElementById('currentResult');
+            const powerResult = document.getElementById('powerResult');
+            
+            currentResult.className = 'result-mini';
+            powerResult.className = 'result-mini';
+            
+            if (hasDanger) {
+                currentResult.classList.add('danger');
+                powerResult.classList.add('danger');
+            } else if (hasWarning) {
+                currentResult.classList.add('warning');
+                powerResult.classList.add('warning');
+            }
+        }
+
+        function updateResistorVisual(resistor) {
+            workspaceGroup.children.forEach(group => {
+                if (group.userData.componentId === resistor.id) {
+                    group.children.forEach(mesh => {
+                        if (mesh.geometry && mesh.geometry.type === 'CylinderGeometry') {
+                            let color = 0xf39c12;
+                            if (resistor.type === 'resistor_low') color = 0x3498db;
+                            if (resistor.type === 'resistor_high') color = 0xe74c3c;
+                            
+                            if (resistor.health < 70) color = 0x8b0000;
+                            
+                            mesh.material.color.setHex(color);
+                            mesh.material.emissive.setHex(resistor.health < 30 ? 0xff0000 : 0x000000);
+                            mesh.material.emissiveIntensity = resistor.health < 30 ? 0.3 : 0;
+                        }
+                    });
+                }
+            });
+        }
+
+        function createElectrons() {
+            clearElectrons();
+
+            const electronGeom = new THREE.SphereGeometry(0.15, 16, 16);
+            const electronMat = new THREE.MeshPhongMaterial({ 
+                color: 0xffff00, 
+                emissive: 0xffff00, 
+                emissiveIntensity: 0.5 
+            });
+
+            const numElectrons = circuitType === 'series' ? 20 : 30;
+
+            for (let i = 0; i < numElectrons; i++) {
+                const electron = new THREE.Mesh(electronGeom, electronMat);
+                electron.userData.angle = (i / numElectrons) * Math.PI * 2;
+                electron.userData.isElectron = true;
+                
+                if (circuitType === 'parallel') {
+                    const resistors = placedComponents.filter(c => 
+                        componentDefinitions[c.type].category === 'resistor'
+                    );
+                    electron.userData.branch = i % resistors.length;
+                }
+                
+                workspaceGroup.add(electron);
+                electrons.push(electron);
+            }
+        }
+
+        function clearElectrons() {
+            electrons.forEach(e => workspaceGroup.remove(e));
+            electrons = [];
+        }
+
+        function animateElectrons() {
+            if (!isSimulating || electrons.length === 0) return;
+
+            const voltage = values.voltage;
+            const resistance = values.resistance;
+            const current = values.current;
+
+            const currentFactor = current * 0.8;
+            const voltageFactor = voltage * 0.015;
+            const resistanceFactor = resistance * 0.008;
+            
+            const baseSpeed = (currentFactor + voltageFactor) / (1 + resistanceFactor);
+            const speed = Math.max(0.01, Math.min(baseSpeed, 5));
+
+            electrons.forEach(electron => {
+                const angle = electron.userData.angle;
+                
+                if (circuitType === 'series') {
+                    // Animación para circuito en serie
+                    if (angle < Math.PI / 4) {
+                        const t = angle / (Math.PI / 4);
+                        electron.position.set(-5, 1.5 + t * 4, 0);
+                    } else if (angle < Math.PI / 2) {
+                        const t = (angle - Math.PI / 4) / (Math.PI / 4);
+                        electron.position.set(-5 + t * 10, 5.5, 0);
+                    } else if (angle < Math.PI * 3 / 4) {
+                        const t = (angle - Math.PI / 2) / (Math.PI / 4);
+                        electron.position.set(5, 5.5 - t * 4, 0);
+                    } else if (angle < Math.PI) {
+                        const t = (angle - Math.PI * 3 / 4) / (Math.PI / 4);
+                        electron.position.set(5, 1.5 - t * 3, 0);
+                    } else if (angle < Math.PI * 5 / 4) {
+                        const t = (angle - Math.PI) / (Math.PI / 4);
+                        electron.position.set(5, -1.5 - t * 4, 0);
+                    } else if (angle < Math.PI * 3 / 2) {
+                        const t = (angle - Math.PI * 5 / 4) / (Math.PI / 4);
+                        electron.position.set(5 - t * 10, -5.5, 0);
+                    } else if (angle < Math.PI * 7 / 4) {
+                        const t = (angle - Math.PI * 3 / 2) / (Math.PI / 4);
+                        electron.position.set(-5, -5.5 + t * 4, 0);
+                    } else {
+                        const t = (angle - Math.PI * 7 / 4) / (Math.PI / 4);
+                        electron.position.set(-5, -1.5 + t * 3, 0);
+                    }
+                } else {
+                    // Animación para circuito en paralelo
+                    const resistors = placedComponents.filter(c => 
+                        componentDefinitions[c.type].category === 'resistor'
+                    );
+                    const branch = electron.userData.branch;
+                    const ySpacing = 8 / (resistors.length + 1);
+                    const branchY = -4 + ySpacing * (branch + 1);
+                    
+                    if (angle < Math.PI / 4) {
+                        const t = angle / (Math.PI / 4);
+                        electron.position.set(-5, 1.5 + t * 4, 0);
+                    } else if (angle < Math.PI / 2) {
+                        const t = (angle - Math.PI / 4) / (Math.PI / 4);
+                        electron.position.set(-5 + t * 10, 5.5, 0);
+                    } else if (angle < Math.PI * 3 / 4) {
+                        const t = (angle - Math.PI / 2) / (Math.PI / 4);
+                        electron.position.set(5, 5.5 - t * (5.5 - branchY - 2), 0);
+                    } else if (angle < Math.PI) {
+                        const t = (angle - Math.PI * 3 / 4) / (Math.PI / 4);
+                        electron.position.set(5, branchY + 2 - t * 4, 0);
+                    } else if (angle < Math.PI * 5 / 4) {
+                        const t = (angle - Math.PI) / (Math.PI / 4);
+                        electron.position.set(5, branchY - 2 - t * (branchY - 2 + 5.5), 0);
+                    } else if (angle < Math.PI * 3 / 2) {
+                        const t = (angle - Math.PI * 5 / 4) / (Math.PI / 4);
+                        electron.position.set(5 - t * 10, -5.5, 0);
+                    } else if (angle < Math.PI * 7 / 4) {
+                        const t = (angle - Math.PI * 3 / 2) / (Math.PI / 4);
+                        electron.position.set(-5, -5.5 + t * 4, 0);
+                    } else {
+                        const t = (angle - Math.PI * 7 / 4) / (Math.PI / 4);
+                        electron.position.set(-5, -1.5 + t * 3, 0);
+                    }
+                }
+
+                electron.userData.angle += speed * 0.01;
+                if (electron.userData.angle > Math.PI * 2) {
+                    electron.userData.angle -= Math.PI * 2;
+                }
+            });
+
+            // Animar anillo AC si existe
+            workspaceGroup.children.forEach(group => {
+                if (group.children) {
+                    group.children.forEach(child => {
+                        if (child.userData.isACRing) {
+                            child.rotation.y += 0.02 * (current / 2);
+                        }
+                    });
+                }
+            });
+        }
+
+        function updateResults(voltage, current, resistance, power) {
+            document.getElementById('voltageDisplay').textContent = `${voltage.toFixed(2)} V`;
+            document.getElementById('currentDisplay').textContent = `${current.toFixed(2)} A`;
+            document.getElementById('resistanceDisplay').textContent = `${resistance.toFixed(2)} Ω`;
+            document.getElementById('powerDisplay').textContent = `${power.toFixed(2)} W`;
+
+            // Actualizar clases de colores según valores
+            const currentDisplay = document.getElementById('currentDisplay');
+            const powerDisplay = document.getElementById('powerDisplay');
+            
+            const resistors = placedComponents.filter(c => 
+                componentDefinitions[c.type].category === 'resistor'
+            );
+            
+            let maxExceeded = false;
+            resistors.forEach(r => {
+                const maxCurrent = componentDefinitions[r.type].maxCurrent;
+                if (r.current > maxCurrent) {
+                    maxExceeded = true;
+                }
+            });
+            
+            currentDisplay.className = 'result-value';
+            powerDisplay.className = 'result-value';
+            
+            if (maxExceeded) {
+                currentDisplay.classList.add('danger');
+                powerDisplay.classList.add('danger');
+            } else if (resistors.some(r => r.current > componentDefinitions[r.type].maxCurrent * 0.7)) {
+                currentDisplay.classList.add('warning');
+                powerDisplay.classList.add('warning');
+            }
+        }
+
+        function showStatus(message, type = 'success') {
+            const statusDiv = document.getElementById('statusMessage');
+            statusDiv.className = `status-message ${type}`;
+            statusDiv.textContent = message;
+            statusDiv.style.display = 'block';
+
+            setTimeout(() => {
+                statusDiv.style.display = 'none';
+            }, 3000);
+        }
+
+        function setupControls() {
+            const canvas = document.getElementById('canvas3d');
+
+            canvas.addEventListener('mousedown', (e) => {
+                if (e.button === 0) {
+                    isDragging = true;
+                    previousMousePosition = { x: e.clientX, y: e.clientY };
+                }
+            });
+
+            canvas.addEventListener('mousemove', (e) => {
+                if (isDragging) {
+                    const deltaX = e.clientX - previousMousePosition.x;
+                    const deltaY = e.clientY - previousMousePosition.y;
+
+                    rotation.y += deltaX * 0.01;
+                    rotation.x += deltaY * 0.01;
+
+                    previousMousePosition = { x: e.clientX, y: e.clientY };
+                }
+            });
+
+            canvas.addEventListener('mouseup', () => {
+                isDragging = false;
+            });
+
+            canvas.addEventListener('mouseleave', () => {
+                isDragging = false;
+            });
+
+            canvas.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                camera.position.z += e.deltaY * 0.01;
+                camera.position.z = Math.max(10, Math.min(30, camera.position.z));
+            });
+
+            window.addEventListener('resize', () => {
+                const container = document.getElementById('canvas3d');
+                camera.aspect = container.clientWidth / container.clientHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(container.clientWidth, container.clientHeight);
+            });
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            workspaceGroup.rotation.x = rotation.x;
+            workspaceGroup.rotation.y = rotation.y;
+
+            animateElectrons();
+            
+            if (isSimulating) {
+                checkComponentHealth();
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        function openHelpModal() {
+            document.getElementById('helpModal').style.display = 'block';
+        }
+
+        function closeHelpModal() {
+            document.getElementById('helpModal').style.display = 'none';
+        }
+
+        function openExplanationModal() {
+            document.getElementById('explanationModal').style.display = 'block';
+        }
+
+        function closeExplanationModal() {
+            document.getElementById('explanationModal').style.display = 'none';
+        }
+
+        window.onclick = function(event) {
+            const helpModal = document.getElementById('helpModal');
+            const explanationModal = document.getElementById('explanationModal');
+            if (event.target === helpModal) {
+                helpModal.style.display = 'none';
+            }
+            if (event.target === explanationModal) {
+                explanationModal.style.display = 'none';
+            }
+        }
+
+        window.onload = () => {
+            initThree();
+            updateResults(0, 0, 0, 0);
+            updateUI();
+        };
+    </script>
+</body>
+</html>
